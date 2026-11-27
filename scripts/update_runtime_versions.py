@@ -16,6 +16,16 @@ SOURCE_URLS = {
     "python": "https://www.python.org/api/v2/downloads/release/?limit=5000",
     "node": "https://nodejs.org/dist/index.json",
 }
+# The container takes Python from python-build-standalone: its latest release names the folder whose SHA256SUMS file
+# lists every build. A Python version is chosen only when that release has a build of it for every image platform.
+PYTHON_BUILDS_RELEASE_URL = (
+    "https://raw.githubusercontent.com/astral-sh/python-build-standalone/latest-release/latest-release.json"
+)
+PYTHON_BUILDS_DOWNLOADS = "https://github.com/astral-sh/python-build-standalone/releases/download/"
+PYTHON_BUILD_PLATFORMS = ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu")
+PYTHON_BUILD_PATTERN = re.compile(
+    r"^[0-9a-f]{64}  cpython-(3)\.(\d+)\.(\d+)\+[^-]+-(.+)-install_only_stripped\.tar\.gz$"
+)
 REQUIRED_PROPERTIES = ("java", "dotnet", "python", "node", "nodeInstaller")
 README_START = "<!-- runtime-versions:start -->"
 README_END = "<!-- runtime-versions:end -->"
@@ -38,8 +48,32 @@ def fetch_json(url: str) -> Any:
         raise RuntimeFeedError(f"Could not read runtime metadata from {url}: {error}") from error
 
 
+def fetch_text(url: str) -> str:
+    """Fetch one plain-text file, such as a checksum list."""
+    request = urllib.request.Request(url, headers={"User-Agent": "tank-royale-runtime-refresh"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise RuntimeFeedError(f"Could not read {url}: {error}") from error
+
+
+def python_builds(sums: str) -> set[tuple[int, int]]:
+    """The Python minor versions that a python-build-standalone checksum list has a build of for every image platform."""
+    platforms: dict[tuple[int, int], set[str]] = {}
+    for line in sums.splitlines():
+        match = PYTHON_BUILD_PATTERN.fullmatch(line.strip())
+        if match:
+            platforms.setdefault((int(match.group(1)), int(match.group(2))), set()).add(match.group(4))
+    return {minor for minor, found in platforms.items() if set(PYTHON_BUILD_PLATFORMS) <= found}
+
+
 def latest_versions(feeds: Mapping[str, Any]) -> dict[str, str]:
-    """Select the newest versions allowed by the LTS-first runtime policy, and for Python the newest minor version with an x.y.1 release."""
+    """Select the newest versions allowed by the LTS-first runtime policy.
+
+    .NET is the newest LTS that Microsoft supports now (active or maintenance), so a preview LTS is not taken. Python is
+    the newest minor version with an x.y.1 release that python-build-standalone has built for every image platform.
+    """
     try:
         java_lts = max(int(version) for version in feeds["java"]["available_lts_releases"])
         dotnet_lts = max(
@@ -47,7 +81,7 @@ def latest_versions(feeds: Mapping[str, Any]) -> dict[str, str]:
                 entry["channel-version"]
                 for entry in feeds["dotnet"]["releases-index"]
                 if entry.get("release-type") == "lts"
-                and entry.get("support-phase") not in {"eol", "end-of-life"}
+                and entry.get("support-phase") in {"active", "maintenance"}
             ),
             key=lambda version: tuple(int(part) for part in version.split(".")),
         )
@@ -60,7 +94,10 @@ def latest_versions(feeds: Mapping[str, Any]) -> dict[str, str]:
             match = PYTHON_RELEASE_PATTERN.fullmatch(release["name"])
             if match and release.get("is_published") and not release.get("pre_release"):
                 python_releases.append(tuple(int(part) for part in match.groups()))
-        python_version = max(version for version in python_releases if version[2] >= 1)
+        built = python_builds(feeds["python-builds"])
+        python_version = max(
+            version for version in python_releases if version[2] >= 1 and (version[0], version[1]) in built
+        )
 
         node_releases = []
         for release in feeds["node"]:
@@ -134,9 +171,17 @@ def update_readme(path: Path, versions: Mapping[str, str]) -> bool:
     return True
 
 
-def load_feeds(fetcher: Callable[[str], Any] = fetch_json) -> dict[str, Any]:
-    """Fetch all release feeds used by the runtime policy."""
-    return {runtime: fetcher(url) for runtime, url in SOURCE_URLS.items()}
+def load_feeds(
+    fetcher: Callable[[str], Any] = fetch_json, text_fetcher: Callable[[str], str] = fetch_text
+) -> dict[str, Any]:
+    """Fetch all release feeds used by the runtime policy, and the checksum list of python-build-standalone's builds."""
+    feeds = {runtime: fetcher(url) for runtime, url in SOURCE_URLS.items()}
+    release = fetcher(PYTHON_BUILDS_RELEASE_URL)
+    prefix = release.get("asset_url_prefix", "") if isinstance(release, dict) else ""
+    if not isinstance(prefix, str) or not prefix.startswith(PYTHON_BUILDS_DOWNLOADS):
+        raise RuntimeFeedError(f"Unexpected python-build-standalone download folder: {prefix!r}")
+    feeds["python-builds"] = text_fetcher(f"{prefix}/SHA256SUMS")
+    return feeds
 
 
 def main() -> int:
@@ -150,6 +195,7 @@ def main() -> int:
     versions = latest_versions(feeds)
     print("Official runtime metadata:")
     print("\n".join(f"- {runtime}: {SOURCE_URLS[runtime]}" for runtime in SOURCE_URLS))
+    print(f"- python builds: {PYTHON_BUILDS_RELEASE_URL}")
     changed = update_properties(args.versions_file, versions)
     changed = update_readme(args.readme, versions) or changed
     if not changed:

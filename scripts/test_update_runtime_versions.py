@@ -16,6 +16,15 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
+def builds(*versions: str, platforms: tuple[str, ...] = MODULE.PYTHON_BUILD_PLATFORMS) -> str:
+    """A python-build-standalone checksum list with a build of each version for each platform."""
+    return "\n".join(
+        f"{'a' * 64}  cpython-{version}+20261101-{platform}-install_only_stripped.tar.gz"
+        for version in versions
+        for platform in platforms
+    ) + f"\n{'b' * 64}  cpython-3.16.1+20261101-x86_64-unknown-linux-gnu-debug-full.tar.zst\n"
+
+
 class RuntimeUpdaterTest(unittest.TestCase):
     def setUp(self) -> None:
         self.feeds = {
@@ -37,6 +46,7 @@ class RuntimeUpdaterTest(unittest.TestCase):
                 {"version": "v24.21.0", "lts": "Krypton"},
                 {"version": "v26.8.2", "lts": False},
             ],
+            "python-builds": builds("3.13.15", "3.14.7", "3.15.1"),
         }
 
     def test_selects_latest_allowed_lanes(self) -> None:
@@ -60,6 +70,46 @@ class RuntimeUpdaterTest(unittest.TestCase):
 
         self.feeds["python"].append({"name": "Python 3.15.1", "is_published": True, "pre_release": False})
         self.assertEqual("3.15", MODULE.latest_versions(self.feeds)["python"], "3.15.1 is out, so the list moves to 3.15")
+
+    def test_python_waits_until_python_build_standalone_has_built_the_version_for_every_platform(self) -> None:
+        self.feeds["python"].append({"name": "Python 3.15.1", "is_published": True, "pre_release": False})
+        self.feeds["python-builds"] = builds("3.13.15", "3.14.7")
+        self.assertEqual("3.14", MODULE.latest_versions(self.feeds)["python"], "no 3.15 build yet")
+
+        self.feeds["python-builds"] += builds("3.15.1", platforms=("x86_64-unknown-linux-gnu",))
+        self.assertEqual("3.14", MODULE.latest_versions(self.feeds)["python"], "a 3.15 build for one platform only")
+
+        self.feeds["python-builds"] += builds("3.15.1", platforms=("aarch64-unknown-linux-gnu",))
+        self.assertEqual("3.15", MODULE.latest_versions(self.feeds)["python"], "3.15 is built for every platform")
+
+    def test_python_without_any_build_is_an_error(self) -> None:
+        self.feeds["python-builds"] = ""
+        with self.assertRaises(MODULE.RuntimeFeedError):
+            MODULE.latest_versions(self.feeds)
+
+    def test_dotnet_takes_only_a_supported_lts_and_never_a_preview(self) -> None:
+        self.feeds["dotnet"]["releases-index"] = [
+            {"channel-version": "12.0", "release-type": "lts", "support-phase": "preview"},
+            {"channel-version": "11.0", "release-type": "lts", "support-phase": "go-live"},
+            {"channel-version": "10.0", "release-type": "lts", "support-phase": "maintenance"},
+            {"channel-version": "8.0", "release-type": "lts", "support-phase": "eol"},
+        ]
+        self.assertEqual("10", MODULE.latest_versions(self.feeds)["dotnet"])
+
+    def test_python_builds_are_read_from_the_folder_that_the_latest_release_names(self) -> None:
+        asked: list[str] = []
+
+        def fetch(url: str) -> object:
+            asked.append(url)
+            if url == MODULE.PYTHON_BUILDS_RELEASE_URL:
+                return {"tag": "20261101", "asset_url_prefix": MODULE.PYTHON_BUILDS_DOWNLOADS + "20261101"}
+            return {}
+
+        feeds = MODULE.load_feeds(fetch, lambda url: f"sums from {url}")
+        self.assertEqual(f"sums from {MODULE.PYTHON_BUILDS_DOWNLOADS}20261101/SHA256SUMS", feeds["python-builds"])
+
+        with self.assertRaises(MODULE.RuntimeFeedError):
+            MODULE.load_feeds(lambda url: {"asset_url_prefix": "https://example.com/elsewhere"}, lambda url: "")
 
     def test_python_with_no_patch_release_at_all_is_an_error(self) -> None:
         self.feeds["python"] = [{"name": "Python 3.15.0", "is_published": True, "pre_release": False}]

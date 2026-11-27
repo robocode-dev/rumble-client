@@ -2,7 +2,8 @@
 set -euo pipefail
 
 IMAGE_TAG="${IMAGE_TAG:-rumble-client:test}"
-TANK_ROYALE_SOURCE="${TANK_ROYALE_SOURCE:-../tank-royale}"
+# Bind mounts need an absolute folder, so a relative one (or the default next to this checkout) is made absolute.
+TANK_ROYALE_SOURCE="$(cd -- "${TANK_ROYALE_SOURCE:-../tank-royale}" && pwd)"
 SMOKE_SCRIPT="${PWD}/docker/smoke-battle.jsh"
 CONTAINER_ENGINE="${CONTAINER_ENGINE:-docker}"
 
@@ -17,6 +18,8 @@ TANK_ROYALE_COMMIT="$(tr -d '[:space:]' < TANK_ROYALE_COMMIT)"
 "${CONTAINER_ENGINE}" run --rm --read-only --network none --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1g \
     --cap-drop ALL --security-opt no-new-privileges "${IMAGE_TAG}" --check-runtimes
 test "$("${CONTAINER_ENGINE}" run --rm --entrypoint id "${IMAGE_TAG}" -u)" != "0"
+# The bot user cannot change the installed program.
+"${CONTAINER_ENGINE}" run --rm --entrypoint sh "${IMAGE_TAG}" -c 'test "$(stat -c %u /opt/rumble-client/lib)" = 0 && ! test -w /opt/rumble-client/lib'
 
 DOTNET_PREP_VOLUME="rumble-client-smoke-dotnet-$$"
 TYPESCRIPT_PREP_VOLUME="rumble-client-smoke-typescript-$$"

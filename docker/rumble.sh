@@ -50,12 +50,9 @@ absolute_config="${config_directory}/${config_name}"
 state_directory="${config_directory}/.rumble-client"
 mkdir -p "${state_directory}"
 
-env_args=""
-
 exec "${container_engine}" run --rm --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g \
     --user "$(id -u):$(id -g)" ${userns_args} \
     --cpus 4 --memory 8g --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges \
     --mount "type=bind,source=${absolute_config},target=/work/rumble-client.json,readonly" \
     --mount "type=bind,source=${state_directory},target=/work/.rumble-client" \
-    ${env_args} \
     "${image}" ${client_arguments}

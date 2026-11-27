@@ -35,7 +35,7 @@ RUN set -eux \
 
 ENV JAVA_HOME=/opt/java
 ENV DOTNET_ROOT=/opt/dotnet
-ENV PATH="/opt/java/bin:/opt/dotnet:${PATH}"
+ENV PATH="/opt/java/bin:/opt/dotnet:/opt/node/bin:${PATH}"
 
 # The Python Bot API wheel, built with the Python the runtime list names, in a build environment of its own.
 FROM runtimes AS python-api
@@ -61,7 +61,8 @@ RUN set -eux \
     && groupadd --gid 10001 rumble \
     && useradd --uid 10001 --gid rumble --no-create-home --home-dir /tmp --shell /usr/sbin/nologin rumble
 
-COPY --from=build --chown=10001:10001 /workspace/build/install/rumble-client /opt/rumble-client
+# Owned by root: the bot user can run the program but never change it.
+COPY --from=build /workspace/build/install/rumble-client /opt/rumble-client
 
 ENV HOME=/tmp
 ENV PATH="/opt/rumble-python/bin:${PATH}"

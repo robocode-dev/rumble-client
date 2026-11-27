@@ -7,7 +7,7 @@
 #   Java     Eclipse Temurin JDK from Adoptium                 /opt/java
 #   .NET     .NET SDK from Microsoft's .NET release site       /opt/dotnet
 #   Python   CPython, Astral's python-build-standalone build   /opt/python
-#   Node.js  Node.js from nodejs.org                           /usr/local
+#   Node.js  Node.js from nodejs.org                           /opt/node
 #
 # The newest patch release of each version line in the list is installed. Needs bash, curl, jq, tar, xz and the
 # sha256sum and sha512sum tools.
@@ -116,6 +116,7 @@ fetch "https://nodejs.org/dist/v${node_version}/${node_archive}" "$work/${node_a
 fetch "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt" "$work/SHASUMS256.txt"
 node_sum="$(awk -v name="$node_archive" '$2 == name { print $1 }' "$work/SHASUMS256.txt")"
 check sha256 "$node_sum" "$work/${node_archive}"
-tar --extract --xz --file "$work/${node_archive}" --directory /usr/local --strip-components=1
+mkdir -p /opt/node
+tar --extract --xz --file "$work/${node_archive}" --directory /opt/node --strip-components=1
 
 echo "Installed Java ${java_version} ($(basename "$java_url")), .NET SDK ${dotnet_sdk}, ${python_name%%+*} and Node.js ${node_version}"

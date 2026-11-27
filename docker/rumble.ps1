@@ -14,6 +14,9 @@ param(
     [string] $Engine = ''
 )
 
+# A failed step, such as a missing configuration file, stops the script before the container starts.
+$ErrorActionPreference = 'Stop'
+
 if ([string]::IsNullOrWhiteSpace($Engine)) {
     $Engine = if ([string]::IsNullOrWhiteSpace($env:CONTAINER_ENGINE)) { 'docker' } else { $env:CONTAINER_ENGINE }
 }

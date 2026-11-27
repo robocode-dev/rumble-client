@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The tags and main's history decide whether this release becomes latest.
+          fetch-depth: 0
       - name: Read the pinned Tank Royale commit
         id: pin
         shell: bash
@@ -62,19 +65,38 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Decide whether this release becomes latest
+        id: latest
+        shell: bash
+        # Only the highest release tag that is on main moves latest, so a re-run or a fix to an older line never takes
+        # latest back.
+        run: |
+          git fetch --no-tags origin main
+          highest="$(git tag --list 'v*.*.*' --merged origin/main | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [ "${highest}" = "${GITHUB_REF_NAME}" ]; then
+            echo "move=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "move=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${GITHUB_REF_NAME} is not the highest release on main (${highest:-none}), so latest stays where it is."
+          fi
+      - name: Push the version
+        env:
+          VERSION_TAG: ghcr.io/robocode-dev/rumble-client:${{ steps.version.outputs.version }}
+        run: docker push "${VERSION_TAG}"
       - name: Tag latest and push
+        if: steps.latest.outputs.move == 'true'
         env:
           VERSION_TAG: ghcr.io/robocode-dev/rumble-client:${{ steps.version.outputs.version }}
         run: |
           docker tag "${VERSION_TAG}" ghcr.io/robocode-dev/rumble-client:latest
-          docker push "${VERSION_TAG}"
           docker push ghcr.io/robocode-dev/rumble-client:latest
       - name: Confirm the image is publicly pullable
         env:
           VERSION_TAG: ghcr.io/robocode-dev/rumble-client:${{ steps.version.outputs.version }}
         run: |
           docker logout ghcr.io
-          docker rmi "${VERSION_TAG}" ghcr.io/robocode-dev/rumble-client:latest
+          docker rmi "${VERSION_TAG}"
+          docker rmi ghcr.io/robocode-dev/rumble-client:latest 2>/dev/null || true
           docker pull "${VERSION_TAG}" || {
             echo "::error::${VERSION_TAG} is not publicly pullable. GitHub's API cannot set package visibility; a maintainer must set it to public once, by hand, in the package's GHCR settings (Package settings > Danger Zone > Change visibility), then re-run this workflow."
             exit 1
