@@ -18,7 +18,7 @@ var setup = BattleSetup.oneVsOne(builder -> {
     builder.setReadyTimeoutMicros(10_000_000);
 });
 
-try (var runner = BattleRunner.create(builder -> builder.embeddedServer().requireBehaviorVersion(1))) {
+try (var runner = BattleRunner.create(builder -> builder.embeddedServer().requireBehaviorVersion(dev.robocode.tankroyale.common.rules.RuleDefaultsKt.CURRENT_BEHAVIOR_VERSION))) {
     var results = runner.runBattle(setup, List.of(BotEntry.of(firstBot), BotEntry.of(secondBot)));
     var output = results.toString();
     if (!output.contains("BattleResults(numberOfRounds=1,")) {
