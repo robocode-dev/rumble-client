@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The client is built on Tank Royale 1.4.0 and runs engine behavior version 2, the version the current desktop program runs. Results recorded with behavior version 1 are kept apart and not sent.
+- Before its first battle the client compares its engine behavior version with the one the Rumble pins. When they differ it stops with one plain message, telling you to pull the newest image when the Rumble is ahead, instead of failing every battle.
+- The monthly runtime refresh takes only a supported .NET LTS, and a Python version only once it has been built for every image platform.
+- The image keeps its program files owned by root, so a bot cannot change them, and `latest` moves only for the highest release on main.
+
 ## [0.4.0] - 2026-11-15
 
 ### Changed

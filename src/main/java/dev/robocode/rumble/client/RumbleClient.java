@@ -30,6 +30,9 @@ public final class RumbleClient {
     public static void main(final String[] arguments) {
         try {
             run(arguments, System.out);
+        } catch (EngineMatch.Mismatch mismatch) {
+            System.err.println("Error: " + mismatch.getMessage());
+            System.exit(1);
         } catch (IllegalArgumentException | IOException exception) {
             System.err.println("Error: " + exception.getMessage());
             System.err.println("Run with --help for usage.");
@@ -70,6 +73,8 @@ public final class RumbleClient {
             final GitRepositoryReader repositoryReader = new GitRepositoryReader();
             final RumbleSnapshot snapshot = new RumbleSynchronizer(repositoryReader).synchronize(configuration);
             if (arguments[0].equals(RUN_OPTION)) {
+                // A client of another engine version would fail every battle; it says so once, before the first.
+                EngineMatch.require(snapshot.engine().behaviorVersion());
                 final PreparedBotCache botCache = new BotCachePreparer(repositoryReader).prepare(snapshot, configuration);
                 final boolean ranked = configuration.mode().permitsRankedJournal();
                 final RankedJournal journal = ranked ? new RankedJournal(configuration.workDirectory()) : null;
@@ -116,6 +121,7 @@ public final class RumbleClient {
             output.printf("Accepted behavior version %d, cached %d active bots at %s, and advice for %d game types.%n",
                     snapshot.engine().behaviorVersion(), botCache.bots().size(), botCache.sourceCommit(),
                     snapshot.advice().size());
+            EngineMatch.mismatch(snapshot.engine().behaviorVersion(), EngineMatch.ENGINE).ifPresent(output::println);
             return;
         }
         output.printf("Configuration %s is valid for %s mode.%n", configurationPath, configuration.mode().displayName());

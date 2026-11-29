@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RunnerBattleExecutorIntegrationTest {
     private static final Path TANK_ROYALE_SAMPLE_BOTS = Path.of(System.getProperty("tankRoyaleSampleBotsJava"));
 
+    /** The behavior version of the Tank Royale engine this client is built on, so the tests follow the pinned engine. */
+    private static final int ENGINE = dev.robocode.tankroyale.common.rules.RuleDefaultsKt.CURRENT_BEHAVIOR_VERSION;
+
     @TempDir
     Path temporaryDirectory;
 
@@ -32,7 +35,7 @@ class RunnerBattleExecutorIntegrationTest {
     void testRCL005_IntegrationPositive_realRunnerCompletesPinnedBattleAndRetainsReplay() throws Exception {
         final UUID battleId = UUID.fromString("ecb24b79-0c0c-497d-8b51-404e0edcc295");
 
-        final RankedBattleRecord record = execution(battleId, 1).execute(selection(), cache(), snapshot(1),
+        final RankedBattleRecord record = execution(battleId, ENGINE).execute(selection(), cache(), snapshot(ENGINE),
                 configuration(), "0.1.0");
 
         assertEquals(1, record.rounds());
@@ -44,8 +47,8 @@ class RunnerBattleExecutorIntegrationTest {
     @Test
     @Tag("RCL-005")
     void testRCL005_IntegrationNegative_behaviorMismatchCreatesNoReplayEvidence() {
-        assertThrows(BattleException.class, () -> execution(UUID.randomUUID(), 2).execute(selection(), cache(),
-                snapshot(2), configuration(), "0.1.0"));
+        assertThrows(BattleException.class, () -> execution(UUID.randomUUID(), ENGINE + 1).execute(selection(), cache(),
+                snapshot(ENGINE + 1), configuration(), "0.1.0"));
 
         assertFalse(Files.exists(temporaryDirectory.resolve("work/evidence")));
     }
