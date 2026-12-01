@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The client is built on Tank Royale 1.5.0, which runs the same engine behavior version 2 as before, so its results are accepted by the Rumble as they were.
+
 ## [0.5.0] - 2026-11-29
 
 ### Changed
