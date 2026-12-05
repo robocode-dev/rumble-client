@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Changed
+## [0.5.1] - 2026-12-05
 
-- The client is built on Tank Royale 1.5.0, which runs the same engine behavior version 2 as before, so its results are accepted by the Rumble as they were.
+### Fixed
+
+- The client image uses Tank Royale 1.5.0 so the Rumble's TwinDuel startup reference battle can run. Ranked results still use engine behavior version 2.
 
 ## [0.5.0] - 2026-11-29
 
