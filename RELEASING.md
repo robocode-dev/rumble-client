@@ -12,3 +12,5 @@ To connect the development catalog, first merge its recheck workflow into `roboc
 6. Create a GitHub Release for the tag referencing the `CHANGELOG.md` entry.
 
 Pushing a tag is the only thing that publishes an image; ordinary commits to `main` never do.
+
+To connect the public catalog check, deploy its workflow in `robocode-dev/rumble-bots`, set the Actions secret `RUMBLE_PUBLIC_RECHECK_TOKEN` to a credential with Actions write access to that repository, then set the variable `RUMBLE_PUBLIC_RECHECK_ENABLED=true`. The public job requests a report for the same published digest.
