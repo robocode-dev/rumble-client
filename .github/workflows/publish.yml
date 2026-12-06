@@ -135,3 +135,25 @@ jobs:
           [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           gh workflow run recheck-catalog.yml --repo robocode-dev/rumble-bots-test --ref main \
             -f published_image=true -f image_digest="$IMAGE_DIGEST"
+
+  recheck_public_catalog:
+    if: github.repository == 'robocode-dev/rumble-client' && vars.RUMBLE_PUBLIC_RECHECK_ENABLED == 'true'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Request a public catalog report for the published digest
+        env:
+          GH_TOKEN: ${{ secrets.RUMBLE_PUBLIC_RECHECK_TOKEN }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.image_digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo 'Set RUMBLE_PUBLIC_RECHECK_TOKEN with Actions write access to rumble-bots.' >&2
+            exit 1
+          fi
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          gh workflow run recheck-catalog.yml --repo robocode-dev/rumble-bots --ref main \
+            -f image_digest="$IMAGE_DIGEST"
