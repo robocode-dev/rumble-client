@@ -48,3 +48,7 @@ When the user asks what is next, run `clue next --all`, report the first actiona
 ## Repo-local conventions
 
 <!-- Add your project's own layer here: tech stack, build commands, code style, review conventions. A convention that binds every change also registers as a constraint artifact in docs/constraints/ (enforcement: agent until a machine holds it, partial once one holds part of it, human when none ever can) — prose here is the readable carrier, the register is the inventory. Repo-local conventions extend the methodology, never override it — when a rule here would contradict a skill, that conflict is an open question for a human, not a silent choice. -->
+
+### Closing solved issues
+
+When closing an issue as solved, or answering that it is solved, name and link the release that first shipped the fix or feature, so the reader knows which version to upgrade to. If no published release contains it yet, say that it is unreleased.
