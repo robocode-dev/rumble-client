@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The client is built on Tank Royale 1.8.0 and runs engine behavior version 4. Results recorded with an older behavior version are kept apart and not sent.
+- A bot has at least 300 milliseconds for the first turn of each round, so a bot that starts slowly no longer loses that turn.
+
 ## [0.5.1] - 2026-12-05
 
 ### Fixed
