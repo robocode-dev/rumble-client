@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
 ### Changed
 
 - The client is built on Tank Royale 1.8.0 and runs engine behavior version 4. Results recorded with an older behavior version are kept apart and not sent.
